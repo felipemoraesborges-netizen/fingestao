@@ -96,11 +96,56 @@ test('finanças, lições, mapa e Loja no Chrome móvel', async t => {
   await page.getByLabel('Construção', { exact: true }).selectOption('escola');
   await click('Construir sem custo');
   await heading('Escola');
-  const image = page.locator('button:has(img[src="/cidade/escola.webp"]) img');
+  const map = page.getByRole('region', { name: 'Mapa de terrenos' });
+  const school = map.getByRole('button', { name: 'Escola, terreno 1, 2' });
+  const image = school.locator('img[src="/cidade/escola.webp"]');
   await image.evaluate(element => element.decode());
   assert.ok(await image.evaluate(element => element.naturalWidth > 0));
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  const assertMapFits = async (width, height) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(() => {
+      const viewport = document.querySelector('[aria-label="Mapa de terrenos"]');
+      return viewport && viewport.scrollWidth === viewport.clientWidth && viewport.scrollHeight === viewport.clientHeight;
+    });
+    const bounds = await map.evaluate(viewport => {
+      const area = viewport.getBoundingClientRect();
+      const tiles = [...viewport.querySelectorAll('button')].map(button => button.getBoundingClientRect());
+      return {
+        count: tiles.length,
+        left: Math.min(...tiles.map(tile => tile.left)) - area.left,
+        right: area.right - Math.max(...tiles.map(tile => tile.right)),
+        top: Math.min(...tiles.map(tile => tile.top)) - area.top,
+        bottom: area.bottom - Math.max(...tiles.map(tile => tile.bottom)),
+      };
+    });
+    assert.equal(bounds.count, 16);
+    assert.ok(Math.min(bounds.left, bounds.right, bounds.top, bounds.bottom) > 0, JSON.stringify(bounds));
+    assert.ok(Math.abs(bounds.left - bounds.right) < 2, JSON.stringify(bounds));
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    const [artBox, tileBox] = await Promise.all([image.boundingBox(), school.boundingBox()]);
+    const visibleBase = artBox.y + artBox.height * 278 / 427;
+    const expectedBase = tileBox.y + tileBox.height * (0.5 + 24 / 76);
+    assert.ok(Math.abs(visibleBase - expectedBase) < 1, 'A base visível da escola deve ficar sobre o terreno');
+  };
+  await assertMapFits(320, 700);
+  await assertMapFits(390, 844);
+  await click('Aproximar mapa');
+  await click('Aproximar mapa');
+  await page.getByLabel('Zoom do mapa').getByText('130%').waitFor();
+  assert.ok(await map.evaluate(viewport => viewport.scrollWidth > viewport.clientWidth));
+  await click('Mover mapa para a direita');
+  await click('Enquadrar mapa');
+  await page.getByLabel('Zoom do mapa').getByText('100%').waitFor();
+  await assertMapFits(390, 844);
   if (process.env.FINGESTAO_CITY_SCREENSHOT) await page.screenshot({ path: process.env.FINGESTAO_CITY_SCREENSHOT, fullPage: true });
+  await assertMapFits(991, 711);
+  await assertMapFits(1440, 900);
+  if (process.env.FINGESTAO_CITY_DESKTOP_SCREENSHOT) await page.screenshot({ path: process.env.FINGESTAO_CITY_DESKTOP_SCREENSHOT });
+  await assertMapFits(390, 844);
+  await plot.click();
+  const schoolArt = await image.boundingBox();
+  await page.mouse.click(schoolArt.x + schoolArt.width / 2, schoolArt.y + schoolArt.height * 0.38);
+  await heading('Escola');
   await click('Loja');
   await heading('Loja do personagem');
   await click('Comprar por 12 FinCoins');
