@@ -1,5 +1,7 @@
 export type StudyMode = 'normal' | 'treinar' | 'revisar';
 export type Answer = string | boolean | number | string[] | Record<string, string>;
+export type StudyDifficulty = 'basica' | 'intermediaria' | 'avancada';
+export type CalculationUnit = 'brl' | 'percent' | 'number';
 export type PracticeTool = 'dashboard' | 'transactions' | 'categories' | 'purchases' | 'savings' | 'investments' | 'reports';
 
 export interface LibraryWorld {
@@ -18,6 +20,8 @@ export interface WorldView {
   badge: string;
   completed: boolean;
   locked: boolean;
+  completedStages: number;
+  totalStages: number;
 }
 
 export interface PracticeChallenge {
@@ -41,6 +45,7 @@ export type StepView = { id: string; prompt: string } & (
   | { kind: 'note'; body: string; example: string }
   | { kind: 'choice' | 'cloze' | 'scenario'; options: Option[] }
   | { kind: 'boolean' }
+  | { kind: 'calculation'; unit: CalculationUnit }
   | { kind: 'order'; options: Option[] }
   | { kind: 'pairs'; left: Option[]; right: Option[] }
   | { kind: 'simulation'; min: number; max: number; increment: number; months: number; monthlyRate: number; target: number }
@@ -52,6 +57,7 @@ export interface LessonInfo {
   objective: string;
   minutes: number;
   practice: PracticeTool;
+  difficulty?: StudyDifficulty;
 }
 
 export interface LessonCard extends LessonInfo {
@@ -63,7 +69,10 @@ export interface LessonCard extends LessonInfo {
   exam: boolean;
 }
 
-export interface StudyFeedback { correct: boolean; explanation: string }
+export interface StudyFeedback {
+  correct: boolean; explanation: string; correctAnswer?: string;
+  virtualReward?: { base: number; multiplier: number; credit: number };
+}
 
 export interface ActiveLesson {
   lesson: LessonInfo;
@@ -85,6 +94,8 @@ export interface LearningSnapshot {
   worlds: WorldView[];
   player: { xp: number; level: number; coins: number; lives: number; nextLifeAt: string | null; streak: number; bestStreak: number; freezes: number; xpToday: number };
   lessons: LessonCard[];
+  reviews: { lessonId: string; title: string; worldTitle: string; due: number; resumable: boolean }[];
+  curriculum: { done: number; total: number };
   missions: { id: string; title: string; period: 'diaria' | 'semanal' | 'mensal'; progress: number; target: number; done: boolean }[];
   rewards: { id: string; title: string; xp: number; coins: number; lessonId?: string }[];
   challenges: PracticeChallenge[];
@@ -103,6 +114,12 @@ export type LearningAction =
   | { action: 'expense' };
 
 export const educationNotice = 'Conteúdo educativo, não é recomendação de investimento.';
+
+export function parseStudyNumber(value: string): number | undefined {
+  const input = value.trim();
+  if (!/^-?\d{1,10}(?:[,.]\d{1,2})?$/.test(input)) return undefined;
+  return Number(input.replace(',', '.'));
+}
 
 export function projectedSavings(monthly: number, months: number, monthlyRate: number) {
   return Array.from({ length: months + 1 }, (_, month) => {

@@ -26,6 +26,8 @@ export const gamePaths = {
   ranks: '/jogo/patentes',
   profile: '/jogo/perfil',
   shop: '/jogo/loja',
+  pets: '/jogo/pet-life',
+  finshop: '/jogo/finshop',
   city: '/jogo/cidade',
   story: '/jogo/historia',
   skills: '/jogo/habilidades',

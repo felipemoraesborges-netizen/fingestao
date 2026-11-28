@@ -15,7 +15,7 @@ test('finanças, lições, mapa e Loja no Chrome móvel', async t => {
   const fixture = await startBrowserFixture(db);
   t.after(fixture.close);
   Object.assign(process.env, { SUPABASE_URL: fixture.endpoint, SUPABASE_SECRET_KEY: fixture.serverKey,
-    VITE_SUPABASE_URL: fixture.endpoint, VITE_SUPABASE_ANON_KEY: 'chave-publica-do-teste' });
+    VITE_SUPABASE_URL: fixture.endpoint, VITE_SUPABASE_ANON_KEY: 'chave-publica-do-teste', FINGESTAO_SUPABASE_EDGE: '0' });
   const vite = await createServer({ server: { host: '127.0.0.1', port: 0 } });
   await vite.listen();
   t.after(() => vite.close());
@@ -69,7 +69,7 @@ test('finanças, lições, mapa e Loja no Chrome móvel', async t => {
   assert.match((await pdf).suggestedFilename(), /\.pdf$/);
 
   await click('Jogo');
-  await heading('Primeiros passos');
+  await heading('Introdução ao dinheiro');
   await click('Começar');
   await heading('O que é dinheiro?');
   await click('Continuar');
@@ -116,6 +116,51 @@ test('finanças, lições, mapa e Loja no Chrome móvel', async t => {
   await heading('Ida e volta do trabalho');
   await page.reload();
   await heading('Ida e volta do trabalho');
+
+  await db.query('INSERT INTO public.aprendizado_progresso(id,user_id,licao_id,estrelas,concluida_em) VALUES ($1,$2,$3,2,now())',
+    [randomUUID(), knownUsers.player, 'pp-primeira-meta']);
+  await page.goto(app + '/jogo/aprender');
+  await heading('Introdução ao dinheiro');
+  assert.equal(await page.getByLabel('Mundo de aprendizagem').locator('option').count(), 20);
+  await page.getByText('Seu percurso · 2 de 200 fases concluídas', { exact: true }).waitFor();
+  const pix = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Pix com conferência', exact: true }) });
+  await pix.getByRole('button', { name: 'Começar' }).click();
+  await click('Continuar');
+  await page.getByRole('radio', { name: 'Conferir destinatário e valor na confirmação do banco.' }).check();
+  await click('Verificar resposta');
+  await click('Continuar');
+  const input = page.getByLabel('Resposta em reais (R$)', { exact: true });
+  await input.fill('109,00');
+  await click('Alternar sinal da resposta');
+  assert.equal(await input.inputValue(), '-109,00');
+  await click('Alternar sinal da resposta');
+  await click('Verificar resposta');
+  await page.getByText('Você acertou!', { exact: true }).waitFor();
+  await click('Continuar');
+  await page.getByRole('radio', { name: 'Verdadeiro', exact: true }).check();
+  await click('Verificar resposta');
+  await click('Continuar');
+  const pairs = page.locator('fieldset select');
+  for (const [index, value] of ['procedimento-0', 'procedimento-2', 'procedimento-4'].entries()) {
+    await pairs.nth(index).selectOption(value);
+  }
+  await click('Verificar resposta');
+  await page.getByText('Você acertou!', { exact: true }).waitFor();
+  await click('Continuar');
+  await input.fill('72');
+  await click('Verificar resposta');
+  await click('Continuar');
+  await page.getByText('100% de acertos na primeira tentativa', { exact: true }).waitFor();
+  await db.query(`UPDATE public.aprendizado_respostas SET respondida_em=now()-interval '2 days', revisar_em=now()-interval '1 day'
+    WHERE user_id=$1 AND pergunta_id=$2`, [knownUsers.player, 'dinheiro-pix-conta-1']);
+  await click('Voltar ao mapa');
+  const review = page.getByRole('region', { name: 'Revisão espaçada' });
+  await review.getByRole('button', { name: 'Revisar agora' }).click();
+  await input.fill('109');
+  await click('Verificar resposta');
+  await click('Continuar');
+  await page.getByText('100% de acertos na primeira tentativa', { exact: true }).waitFor();
+
   await page.goto(app + '/classico/configuracoes');
   const modeSaved = page.waitForResponse(response => response.url().includes('/rest/v1/progresso_usuario') && response.request().method() === 'POST');
   await click('Desativar o Modo Jogo');

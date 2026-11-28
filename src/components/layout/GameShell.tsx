@@ -1,10 +1,11 @@
 import { Activity, lazy, Suspense, useEffect, useState } from 'react';
-import { BookOpen, Building2, Calculator, Cloud, Compass, Flag, GitBranch, LogIn, ScrollText, Shield, ShoppingBag, Trophy, UserRound, UserSquare } from 'lucide-react';
+import { BookOpen, Building2, Calculator, Cloud, Compass, Flag, GitBranch, LogIn, PawPrint, ScrollText, Shield, ShoppingBag, Trophy, UserRound, UserSquare } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useMode } from '../../context/ModeContext';
 import { useAvatar } from '../../hooks/useAvatar';
 import { usePlay } from '../../hooks/usePlay';
-import { gamePaths, navigateApp } from '../../navigation/appRoutes';
+import { usePetLife } from '../../hooks/usePetLife';
+import { gamePaths, navigateApp, useAppSearch } from '../../navigation/appRoutes';
 import type { ClassicTab, GameTab, GameTrailTab } from '../../navigation/appRoutes';
 import { GamificationView } from '../trail/GamificationView';
 import { GamificationProvider, useGamification } from '../trail/GamificationProvider';
@@ -21,6 +22,8 @@ import { trailButton, trailSecondary } from '../trail/TrailDialog';
 const menu = [
   { tab: 'learn', label: 'Aprender', Icon: BookOpen },
   { tab: 'city', label: 'Cidade', Icon: Building2 },
+  { tab: 'pets', label: 'Pet Life', Icon: PawPrint },
+  { tab: 'finshop', label: 'FinShop', Icon: ShoppingBag },
   { tab: 'simulators', label: 'Simuladores', Icon: Calculator },
   { tab: 'story', label: 'História', Icon: ScrollText },
   { tab: 'skills', label: 'Habilidades', Icon: GitBranch },
@@ -34,6 +37,8 @@ const menu = [
 ] as const;
 
 const SimulatorsView = lazy(() => import('../play/SimulatorsView'));
+const PetLife = lazy(() => import('../pets/PetLife'));
+const FinShop = lazy(() => import('../pets/FinShop'));
 
 const practiceOptions: { tab: ClassicTab; title: string; description: string }[] = [
   { tab: 'transactions', title: 'Registrar gastos', description: 'Anote rendas e despesas na tela de Transações.' },
@@ -55,11 +60,14 @@ function goStudy(lessonId: string) {
   navigateApp(gamePaths.learn, false, new URLSearchParams({ licao: lessonId }));
 }
 
-function ConnectedGame() {
+function ConnectedGame({ reduced }: { reduced: boolean }) {
   const { currentUser } = useApp();
   const { gameTab, openPractice } = useMode();
   const game = useGamification();
   const { state, error: playError, busy, reload, run } = usePlay(currentUser?.id);
+  const { snapshot: pet, error: petError, busy: petBusy, reload: reloadPet, run: runPet } = usePetLife(currentUser?.id);
+  const query = new URLSearchParams(useAppSearch());
+  const petTab = gameTab === 'pets' || gameTab === 'finshop';
   const avatar = useAvatar(game?.snapshot?.progress, game?.snapshot?.ranks ?? [], game?.snapshot?.history ?? [], state?.inventario);
   const [visitedLearn, setVisitedLearn] = useState(gameTab === 'learn');
   const [lastTrail, setLastTrail] = useState<GameTrailTab>();
@@ -68,7 +76,8 @@ function ConnectedGame() {
   if (gameTab === 'learn' && !visitedLearn) setVisitedLearn(true);
   useEffect(() => {
     reload();
-  }, [gameTab, reload]);
+    reloadPet();
+  }, [gameTab, reload, reloadPet]);
 
   useEffect(() => {
     if (!state?.lembrete) return;
@@ -77,13 +86,18 @@ function ConnectedGame() {
   }, [reload, state?.lembrete]);
 
   return <>
+    {pet && !pet.state.chosen && gameTab !== 'pets' && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-100 p-3 text-violet-950 dark:bg-violet-950 dark:text-violet-100">
+      <p className="font-semibold">Seu primeiro companheiro está disponível para adoção gratuita.</p>
+      <button type="button" className={trailSecondary} onClick={() => goGame('pets')}>Conhecer os pets</button>
+    </div>}
     {state?.notificar && <div role="status" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-violet-100 p-3 text-violet-950 dark:bg-violet-950 dark:text-violet-100">
       <p>Você ainda pode fazer uma lição hoje.</p>
       <button className={trailButton} type="button" disabled={busy} onClick={() => { void run({ type: 'reminded' }); goGame('learn'); }}>Abrir Aprender</button>
       <button className={trailSecondary} type="button" disabled={busy} onClick={() => void run({ type: 'reminded' })}>Dispensar hoje</button>
     </div>}
     {visitedLearn && <Activity mode={gameTab === 'learn' ? 'visible' : 'hidden'}>
-      <LearningView key={currentUser?.id} avatar={avatar.config} pet={state?.pet} onPractice={openPractice} onProgress={() => { void game?.refresh(); reload(); }} />
+      <LearningView key={currentUser?.id} avatar={avatar.config} pet={pet?.state.team[0] ?? state?.pet} onPractice={openPractice}
+        onProgress={() => { void game?.refresh(); reload(); reloadPet(); }} />
     </Activity>}
     {gameTab === 'practice' && <section className="space-y-4">
       <h1 className="text-2xl font-black">Praticar</h1>
@@ -100,7 +114,25 @@ function ConnectedGame() {
       {playError}<button className={trailSecondary} type="button" disabled={busy} onClick={reload}>Tentar novamente</button>
     </div>}
     {['city', 'shop', 'profile'].includes(gameTab) && !state && !playError && <p role="status">Carregando FinGestão Play…</p>}
-    {gameTab === 'city' && state && <CityView state={state} busy={busy} run={run} onStudy={goStudy} />}
+    {gameTab === 'city' && state && <>
+      <button type="button" className={'mb-3 ' + trailSecondary} onClick={() => navigateApp(gamePaths.pets, false, new URLSearchParams({ area: 'cidade' }))}>
+        <PawPrint size={16} /> Passear pela cidade com o pet
+      </button>
+      <CityView state={state} busy={busy} run={run} onStudy={goStudy} />
+    </>}
+    {petTab && petError && <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-rose-500 p-3">
+      {petError}<button type="button" className={trailSecondary} disabled={petBusy} onClick={reloadPet}>Atualizar Pet Life</button>
+    </div>}
+    {petTab && !pet && !petError && <p role="status">Carregando Pet Life…</p>}
+    {gameTab === 'pets' && pet && <Suspense fallback={<p role="status">Carregando Pet Life…</p>}>
+      <PetLife key={query.get('area') ?? 'pets'} snapshot={pet} busy={petBusy} run={runPet} reduced={reduced}
+        initialCity={query.get('area') === 'cidade'} openStudy={() => goGame('learn')}
+        openShop={(category) => navigateApp(gamePaths.finshop, false, new URLSearchParams(category ? { categoria: category } : {}))} />
+    </Suspense>}
+    {gameTab === 'finshop' && pet && <Suspense fallback={<p role="status">Carregando FinShop…</p>}>
+      <FinShop key={query.get('categoria') ?? 'finshop'} snapshot={pet} busy={petBusy} run={runPet}
+        initialCategory={query.get('categoria') ?? undefined} openPets={() => goGame('pets')} />
+    </Suspense>}
     {gameTab === 'simulators' && <Suspense fallback={<p role="status">Carregando simuladores…</p>}><SimulatorsView /></Suspense>}
     {gameTab === 'story' && currentUser && <StoryView key={currentUser.id} userId={currentUser.id} />}
     {gameTab === 'skills' && <SkillView onStudy={goStudy} />}
@@ -141,7 +173,7 @@ export default function GameShell() {
       })}
     </nav>
     <main aria-label="Conteúdo do Modo Jogo">
-      {currentUser ? <GamificationProvider><ConnectedGame /></GamificationProvider> :
+      {currentUser ? <GamificationProvider><ConnectedGame reduced={reduceMotion} /></GamificationProvider> :
         <section className="mx-auto grid max-w-lg justify-items-center gap-4 rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
           <Cloud size={36} className="text-violet-600" aria-hidden="true" />
           <h1 className="text-xl font-black">Conecte sua conta</h1>

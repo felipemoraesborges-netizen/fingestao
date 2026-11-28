@@ -4,7 +4,7 @@
 
 ## Executar a avaliação
 
-Requisitos de desenvolvimento validados com Node.js 24 e npm. Na pasta extraída, execute:
+Requisitos de desenvolvimento validados com Node.js 24 e npm. Na pasta do projeto, execute:
 
 ```powershell
 npm ci
@@ -19,18 +19,32 @@ Abra o endereço de avaliação impresso no terminal. Ele inicia uma conta fict�
 - Em **Transações → Importar extrato**, selecione um OFX ou CSV, revise as linhas e confirme. Use até 500 linhas e 2 MB. Para CSV, informe Data, Descrição e Valor. Tipo e Categoria são opcionais. Um tipo ausente usa o sinal do valor. A importação confirma o lote em uma transação e detecta registros já importados pela mesma referência. Compare a prévia com os lançamentos feitos manualmente.
 - Nas **Metas de Poupança**, abra **Cofrinho e histórico** para registrar aportes ou retiradas e consultar os movimentos. O saldo antigo continua disponível. O histórico começa após a migração, e ajustes feitos no formulário da meta continuam sendo correções de saldo. Os valores são registros do usuário. O FinGestão não transfere dinheiro.
 - **Vale a pena comprar?** compara preço à vista, custo parcelado, horas de trabalho, orçamento e aportes. O usuário escolhe se quer guardar uma reflexão de 24, 48 ou 72 horas. Ela fica na própria conta ou no navegador em modo local.
-- Em **Aprender**, termine uma lição para liberar a próxima. O quiz repete uma pergunta errada no fim, oferece revisão e permite Treinar com zero vidas. A Biblioteca reúne os textos dos nove mundos em formato de leitura. Ative-a em Configurações do Profissional.
+- Em **Aprender**, conclua as fases para liberar o percurso. São 20 mundos, cada um com nove lições e uma prova. As sessões duram cerca de 3 a 5 minutos. O quiz inclui cálculo com vírgula decimal, associação, múltipla escolha, verdadeiro ou falso, situações práticas e simulações. A Biblioteca reúne as leituras dos 20 mundos. Ative-a em Configurações do Profissional.
+- A central **Revisão espaçada** mostra as questões vencidas por fase. Erros reaparecem uma vez na mesma sessão e voltam à revisão em um dia. Acertos na data de revisão aumentam o próximo intervalo até 60 dias. A ofensiva usa a data de São Paulo. A primeira revisão vencida concluída com pelo menos 60% no dia rende 10 XP e 2 FinCoins na carteira da Loja e da Cidade.
 - Em **Cidade**, selecione um terreno. A Escola inicial é gratuita. Use as setas dentro do mapa ou os botões de navegação. Prédios podem ser movidos, melhorados e usados para abrir lições. A residência e a Árvore da Prosperidade avançam com o estudo e as conquistas.
 - Em **Loja**, use FinCoins para adquirir acessórios, companheiros e proteções de sequência. A aba Companheiros permite trocar o animal que acompanha as lições. Ative ou desative o ranking e o lembrete em **Perfil**. O ranking usa pseudônimos e XP de estudo da semana entre amizades aceitas. O lembrete aparece com o Play aberto.
 - Em **História**, faça escolhas ao longo de oito capítulos com renda, despesas e dívidas fictícias. Em **Simuladores**, ajuste parâmetros ilustrativos e abra a tabela do gráfico. Os cenários não alteram transações reais. **Habilidades** reúne seis especializações e uma temporada por trimestre.
 - **Reduzir movimento** está no cabeçalho do Play. **Desativar o Modo Jogo** fica em Configurações e recolhe a navegação do jogo. A escolha e o histórico da conta são preservados.
+
+## Pet Life e FinShop
+
+- Abra **Jogo → Pet Life**. Escolha um de seis companheiros gratuitos, confirme o nome e examine as seis formas na prévia. O catálogo contém 35 espécies e 210 combinações de espécie e estágio em 3D.
+- Em **Cuidados**, use as ações gratuitas pelos botões ou toque no pet. O modo férias pausa a redução das necessidades. Na **Academia**, o XP é creditado ao concluir o treino. Em **Personalizar**, nome, cor e aparência são salvos na conta.
+- Em **FinShop**, pesquise entre 719 produtos, filtre por categoria ou raridade e abra a prévia para confirmar a compra. A seção **Inventário** permite consumir, equipar, aplicar ou posicionar os itens. As 100 compras mais recentes aparecem na seção **Compras**, e o banco mantém o histórico das operações.
+- Em **Casa**, escolha os espaços livres para os objetos. Em **Cidade dos pets**, visite as instalações e acesse seus serviços. A Cidade do FinGestão continua acessível pelo menu original e tem um atalho para os passeios.
+- O multiplicador usa raridade, evolução, equipe, equipamentos, bônus temporários e coleções, com teto de 30×. Apenas atividades virtuais elegíveis geram FinCoins, e a fração é preservada até completar uma unidade. Compras e cuidados não recebem FinCoins de volta. As missões de frequência usam dias de estudo. Lançamentos de despesas não geram recompensa automática.
+- Os produtos consumíveis entram no inventário. O XP do pet só é concedido no uso ou na conclusão de um treinamento. Os pets e itens adquiridos anteriormente continuam associados à conta.
+
+Os modelos articulados e texturas procedurais estão em `src/components/pets/models.ts`. A FinShop usa WebP para as miniaturas, e os 35 modelos iniciais com animações e geometria comprimida em Draco estão em `public/pet-modelos/`. A prévia permite exportar qualquer estágio em GLB. Para regenerar os arquivos, execute `npm run assets:pets` com Chromium disponível. O 3D isométrico é estilizado e usa texturas pequenas. Os modelos são gerados pelo código do projeto, com exportação GLB para edição em programas compatíveis. [glTF Transform · Draco](https://gltf-transform.dev/modules/extensions/classes/KHRDracoMeshCompression)
+
+A persistência usa a migração `fin_gestao_pet_life`. Aplique-a antes de atualizar a Edge Function `aprendizado` e o frontend. Os três usam a mesma carteira virtual. O Supabase restringe as funções de gravação à credencial de serviço, e a Edge Function valida o usuário antes de cada operação. [Supabase · Segurança por linha](https://supabase.com/docs/guides/database/postgres/row-level-security)
 
 ## Progresso da implementação
 
 | Área | Entregue nesta versão |
 | --- | --- |
 | Base e modos | Ramificação local, navegação separada, alternância sem novo login, preservação de finanças e Tabuleiro de Metas. |
-| Gestão e educação | Importação OFX e CSV, cofrinhos, painel e roteiro de recuperação, comparador de compras, Biblioteca, 9 mundos, 46 lições, 9 provas e 229 questões. |
+| Gestão e educação | Importação OFX e CSV, cofrinhos, painel e roteiro de recuperação, comparador de compras, Biblioteca, 20 mundos, 180 lições, 20 provas e 2.229 questões. |
 | Cidade e personagens | 30 tipos contando a residência, 10 estágios da residência, 10 da Árvore, mapa isométrico com seleção, navegação, zoom, construção, melhoria e reposicionamento, Finny e 20 companheiros. |
 | Jogo e hábitos | XP e nível de estudo, FinCoins, vidas, revisão, sequência, desafios de economia, missões diárias, semanais e mensais, loja, amizades, oito faixas de liga, temporadas trimestrais e destaques mensais. |
 | Simulação | 15 simuladores com hipóteses ajustáveis, gráfico e tabela. História com 8 capítulos e finais diferentes. |
@@ -66,7 +80,8 @@ As três migrações do FinGestão 2.0 foram aplicadas ao projeto `gestao financ
 
 ## Manual de manutenção
 
-- Os mundos, leituras e questões estão em `src/learning/content/`. Preserve os IDs ao editar conteúdo publicado. O esquema Zod valida a estrutura de cada mundo e a composição completa rejeita IDs duplicados. O build disponibiliza à Biblioteca apenas as leituras.
+- Os mundos, leituras e questões estão em `src/learning/content/`. O banco combina 229 questões anteriores e 2.000 exercícios produzidos a partir de 200 casos brasileiros. As famílias de cálculo reaproveitam o procedimento em casos diferentes. Preserve os IDs para retomar sessões e manter recompensas existentes. A validação confere as formas de resposta, explicações, unicidade de enunciados normalizados e exemplos independentes das fórmulas. O build disponibiliza à Biblioteca apenas as leituras.
+- Os intervalos de revisão ficam no JSON de sessão já armazenado pelo motor. A ampliação funciona com as migrações existentes. Os valores, índices e taxas das atividades são hipotéticos. As fontes guiam a revisão conceitual, e o banco ainda precisa de uma revisão pedagógica humana independente. [Banco Central · Educação Financeira](https://www.bcb.gov.br/meubc/faqs/s/educacao-financeira-sub) [IBGE · Inflação](https://www.ibge.gov.br/explica/inflacao.php) [CVM · Riscos de ETFs](https://www.gov.br/investidor/pt-br/investir/tipos-de-investimentos/etfs/riscos) [Tesouro Direto · Tipos de títulos](https://tesourodireto.com.br/produtos/dados-sobre-titulos/rendimento-dos-titulos) [Portal do Empreendedor · Gestão financeira](https://www.gov.br/empresas-e-negocios/pt-br/empreendedor/elas-empreendem/cartilha-trilha-da-independencia/elas-empreendem-cartilha-socioemocional-1-1.pdf) [Meu INSS · Simulação de aposentadoria](https://www.gov.br/pt-br/servicos/simular-aposentadoria) [Receita Federal · Meu Imposto de Renda](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda)
 - O motor de lições está em `server/learningEngine.ts`. A entrada HTTP e a validação da sessão ficam em `api/aprendizado.ts` e `server/learningHttp.ts`. A API entrega a atividade atual e retorna a explicação após a resposta. Os testes cobrem cálculos, desbloqueio, tentativa repetida e separação de contas.
 - O catálogo da cidade e da loja está na migração `fin_gestao_play`. Em banco já inicializado, modifique preços, nomes e níveis em uma nova migração. Use identificadores permanentes para manter o inventário e o mapa existentes.
 - Os arquivos WebP estão em `public/cidade/` e `public/companheiros/`. As ilustrações originais foram geradas com ImageGen com a referência de arquitetura sustentável. As folhas de sprites reuniram casas com dez evoluções, prédios urbanos, estágios da árvore e companheiros, recortados para renderização individual. Consulte as condições de cada simulador ao alterar fórmulas.

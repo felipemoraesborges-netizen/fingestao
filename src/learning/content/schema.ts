@@ -17,18 +17,22 @@ const step = z.discriminatedUnion('kind', [
   z.object({ ...choices, kind: z.literal('cloze') }),
   z.object({ ...choices, kind: z.literal('scenario') }),
   z.object({ ...question, kind: z.literal('boolean'), correct: z.boolean() }),
+  z.object({ ...question, kind: z.literal('calculation'), unit: z.enum(['brl', 'percent', 'number']), correct: z.number().int() }),
   z.object({ ...question, kind: z.literal('order'), options, correct: z.array(id).min(2).max(16) }),
   z.object({ ...question, kind: z.literal('pairs'), left: options, right: options, correct: z.record(id, id) }),
   simulation,
 ]);
 const lesson = z.object({
-  id, title: text, objective: text, minutes: z.number().int().min(2).max(5),
+  id, title: text, objective: text, minutes: z.number().int().min(3).max(5),
   practice: z.enum(['dashboard', 'transactions', 'categories', 'purchases', 'savings', 'investments', 'reports']),
-  steps: z.array(step).min(5).max(10),
+  difficulty: z.enum(['basica', 'intermediaria', 'avancada']).optional(),
+  sessionSize: z.number().int().min(4).max(9).optional(),
+  initialSize: z.number().int().min(4).max(9).optional(),
+  steps: z.array(step).min(5).max(24),
 });
 export const worldSchema = z.object({
   id, title: text, description: text, icon: id, color: z.string().regex(/^#[0-9a-f]{6}$/i), badge: text,
-  lessons: z.array(lesson).min(5).max(8), exam: lesson,
+  lessons: z.array(lesson).min(5).max(9), exam: lesson,
 }).superRefine((world, context) => {
   const ids = new Set<string>();
   const requireRule = (valid: boolean, message: string) => {

@@ -47,6 +47,20 @@ export async function startBrowserFixture(db) {
         if (name === 'fin_pratica_estado') return send(200, (await db.query('SELECT public.fin_pratica_estado($1,$2) AS value', [userId, body.p_dia])).rows[0].value);
         if (name === 'fin_aprendizado_salvar') return send(200, await saveStudy(db, userId, { perfil: { aprendizado_revisao: body.p_anterior } }, body.p_lote));
         if (name === 'fin_play_operar') return send(200, await play(db, userId, body.p_acao, body.p_dados));
+        if (name === 'fin_pet_ler') {
+          return send(200, (await db.query('SELECT public.fin_pet_ler($1,$2,$3) AS value',
+            [userId, body.p_pedido, body.p_resumo])).rows[0].value);
+        }
+        if (name === 'fin_pet_salvar') {
+          return send(200, (await db.query('SELECT public.fin_pet_salvar($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS value',
+            [userId, body.p_anterior, body.p_nova, body.p_pedido, body.p_acao, body.p_referencia, body.p_custo, body.p_credito,
+              body.p_xp, body.p_xp_jogador, JSON.stringify(body.p_estado), JSON.stringify(body.p_detalhes)])).rows[0].value);
+        }
+        if (name === 'fin_pet_aprendizado_salvar') {
+          return send(200, (await db.query('SELECT public.fin_pet_aprendizado_salvar($1,$2,$3,$4,$5,$6,$7,$8) AS value',
+            [userId, body.p_anterior, body.p_nova, JSON.stringify(body.p_lote), body.p_pet_anterior, body.p_pet_nova,
+              JSON.stringify(body.p_pet_estado), JSON.stringify(body.p_rastro)])).rows[0].value);
+        }
         if (name === 'inicializar_patentes') return send(200, null);
         return send(404, { code: 'PGRST202', message: 'Função de teste não disponível' });
       }

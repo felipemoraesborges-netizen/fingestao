@@ -3,9 +3,17 @@ import { orcamento, controle, reserva } from './planejamento.ts';
 import { dividas, poupanca } from './creditoEMetas.ts';
 import { investimentos, protecao } from './investimentosEProtecao.ts';
 import { compras } from './compras.ts';
+import { introduction } from './casesIntroduction.ts';
+import { everydayWorlds } from './casesEveryday.ts';
+import { creditWorlds } from './casesCredit.ts';
+import { investingWorlds } from './casesInvesting.ts';
+import { planningWorlds } from './casesPlanning.ts';
 import type { LibraryWorld } from '../contracts.ts';
 
-export const worlds = [firstWorld, orcamento, controle, reserva, dividas, poupanca, investimentos, protecao, compras];
+export const legacyWorlds = [firstWorld, orcamento, controle, reserva, dividas, poupanca, investimentos, protecao, compras];
+const legacy = new Map(legacyWorlds.flatMap(world => [...world.lessons, world.exam].map(lesson => [lesson.id, lesson] as const)));
+export const worlds = [introduction(legacy), ...everydayWorlds(legacy), ...creditWorlds(legacy),
+  ...investingWorlds(legacy), ...planningWorlds(legacy)];
 
 const seen = new Set<string>();
 for (const world of worlds) {

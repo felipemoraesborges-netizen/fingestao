@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, Calculator, ChartNoAxesCombined, Check, Coins, Compass, CreditCard, Flame, Heart, List, Lock, Medal, PiggyBank, Shield, ShieldCheck, ShoppingBag, Snowflake, Star, Zap } from 'lucide-react';
 import { educationNotice } from '../../learning/contracts';
 import type { ActiveLesson, LearningAction, LearningSnapshot, LessonCard, PracticeTool, StudyMode } from '../../learning/contracts';
+import { petImage } from '../../learning/petContracts';
 import { sendLearningAction } from '../../services/learningService';
 import type { AvatarConfig } from '../../data/avatarOptions';
 import { useAppSearch } from '../../navigation/appRoutes';
@@ -13,6 +14,7 @@ const panel = 'rounded-2xl border border-slate-200 bg-white p-4 dark:border-slat
 const muted = 'text-sm text-slate-600 dark:text-slate-300';
 const progressTrack = 'h-2 w-full appearance-none overflow-hidden rounded-full bg-slate-200 align-middle dark:bg-slate-700 [&::-moz-progress-bar]:bg-violet-700 [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-violet-700 dark:[&::-moz-progress-bar]:bg-violet-400 dark:[&::-webkit-progress-value]:bg-violet-400';
 const modeName: Record<StudyMode, string> = { normal: 'Lição', treinar: 'Treinar', revisar: 'Revisão' };
+const difficultyName = { basica: 'Básica', intermediaria: 'Intermediária', avancada: 'Avançada' };
 const worldIcons = { compass: Compass, calculator: Calculator, list: List, shield: Shield, 'credit-card': CreditCard,
   'piggy-bank': PiggyBank, 'chart-no-axes-combined': ChartNoAxesCombined, 'shield-check': ShieldCheck, 'shopping-bag': ShoppingBag };
 type Command = Exclude<LearningAction, { action: 'expense' }>;
@@ -28,7 +30,7 @@ function Stats({ player }: { player: LearningSnapshot['player'] }) {
     <div className={panel}><p className="flex items-center gap-2 font-bold"><Zap size={18} className="text-violet-700 dark:text-violet-400" aria-hidden="true" />{player.xpToday} XP hoje</p>
       <p className={muted}>Nível {player.level} · {player.xp.toLocaleString('pt-BR')} XP total</p></div>
     <div className={panel}><p className="flex items-center gap-2 font-bold"><Flame size={18} className="text-orange-700 dark:text-orange-400" aria-hidden="true" />{player.streak} {player.streak === 1 ? 'dia seguido' : 'dias seguidos'}</p>
-      <p className={muted}>Recorde de {player.bestStreak} dias</p>
+      <p className={muted}>Ofensiva · recorde de {player.bestStreak} dias</p>
       <p className={'flex items-center gap-1 ' + muted} title="Protege a sequência quando você deixa passar um dia"><Snowflake size={16} aria-hidden="true" />{player.freezes} {player.freezes === 1 ? 'congelamento' : 'congelamentos'}</p></div>
     <div className={panel}><p className="flex items-center gap-2 font-bold"><Coins size={18} className="text-amber-700 dark:text-amber-300" aria-hidden="true" />{player.coins.toLocaleString('pt-BR')} fincoins</p></div>
     <div className={panel}>
@@ -50,7 +52,8 @@ function LessonTile({ lesson, lives, busy, onStart }: {
       {lesson.stars > 0 && <Stars count={lesson.stars} />}
     </div>
     <p className={'mt-1 ' + muted}>{lesson.objective}</p>
-    <p className={'mt-2 ' + muted}>{lesson.minutes} min{lesson.reviewDue > 0 ? ` · ${lesson.reviewDue} para revisar` : ''}</p>
+    <p className={'mt-2 ' + muted}>{lesson.minutes} min{lesson.difficulty ? ' · ' + difficultyName[lesson.difficulty] : ''}
+      {lesson.reviewDue > 0 ? ` · ${lesson.reviewDue} para revisar` : ''}</p>
     {lesson.locked ? <p className={'mt-3 ' + muted}>Complete {lesson.exam ? 'as lições do mundo' : 'a lição anterior'} para liberar.</p> :
       <div className="mt-3 flex flex-wrap gap-2">
         {lesson.resumable ? <button type="button" className={trailButton} disabled={busy} onClick={() => onStart('normal')}>Continuar</button> : <>
@@ -82,9 +85,14 @@ function LessonScreen({ active, avatar, pet, lives, busy, onAction, onBack, onPr
     <div className="flex items-center gap-3">
       <div className="relative shrink-0" aria-hidden="true"><Personagem config={feedback && !feedback.correct ? { ...avatar, rosto: 'tranquilo' } : avatar} tamanho={48}
         animacao={feedback?.correct || (done && passed) ? 'comemorando' : 'nenhuma'} />
-        <img src={'/companheiros/' + pet + '.webp'} alt="" className="-mt-5 ml-4 h-10 w-10 object-contain" /></div>
+        <img src={petImage(pet)} alt="" className="-mt-5 ml-4 h-10 w-10 rounded-full object-cover" /></div>
       <div className="rounded-xl bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-100" aria-live="polite" aria-atomic="true">
-        {feedback ? <><p className="font-bold">{feedback.correct ? 'Você acertou!' : 'Quase lá!'}</p><p>{feedback.explanation}</p></> :
+        {feedback ? <><p className="font-bold">{feedback.correct ? 'Você acertou!' : 'Quase lá!'}</p>
+          {!feedback.correct && feedback.correctAnswer && <p>Resposta correta <strong>{feedback.correctAnswer}</strong></p>}
+          <p>{feedback.explanation}</p>
+          {feedback.virtualReward && <p className="mt-1 font-semibold">
+            {feedback.virtualReward.base} base × {feedback.virtualReward.multiplier.toLocaleString('pt-BR')} · +{feedback.virtualReward.credit} FinCoins
+          </p>}</> :
           done ? passed ? 'Lição concluída! Que tal usar o que aprendeu?' : 'Revise os conceitos e tente a prova de novo. Você precisa de 60% para passar.' :
           retry ? 'Hora de tentar esta pergunta de novo.' : step?.kind === 'note' ? 'Leia o exemplo antes de continuar.' : 'Use o que aprendeu para responder.'}
       </div>
@@ -202,6 +210,10 @@ export function LearningView({ avatar, pet = 'finny', onPractice, onProgress }: 
         </section>}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
           <section aria-labelledby="study-world" className="space-y-3">
+            <div className={panel}>
+              <p className="font-semibold">Seu percurso · {snapshot.curriculum.done} de {snapshot.curriculum.total} fases concluídas</p>
+              <progress aria-label="Progresso no currículo" max={snapshot.curriculum.total} value={snapshot.curriculum.done} className={progressTrack} />
+            </div>
             <label className={'grid gap-1 ' + muted}>Mundo de aprendizagem
               <select className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold dark:border-slate-700 dark:bg-slate-900" disabled={busy}
                 value={snapshot.world.id} onChange={event => void command({ action: 'state', worldId: event.currentTarget.value })}>
@@ -212,12 +224,30 @@ export function LearningView({ avatar, pet = 'finny', onPractice, onProgress }: 
               <h2 id="study-world" className="flex items-center gap-2 text-2xl font-black"><WorldIcon size={24} aria-hidden="true" />{snapshot.world.title}</h2>
               <p className="mt-1">{snapshot.world.description}</p>
               <p className="mt-2 text-sm">{snapshot.world.completed ? 'Selo conquistado' : 'Selo do mundo'} · {snapshot.world.badge}</p>
+              <p className="mt-1 text-sm">{snapshot.world.completedStages} de {snapshot.world.totalStages} fases concluídas</p>
               {snapshot.world.locked && <p className="mt-1 text-sm">Conclua a prova do mundo anterior para iniciar estas lições.</p>}
             </div>
             <ol className="grid gap-3 sm:grid-cols-2">{snapshot.lessons.map(lesson => <LessonTile key={lesson.id} lesson={lesson} lives={snapshot.player.lives} busy={busy} onStart={mode => {
               void command(lesson.resumable ? { action: 'state', lessonId: lesson.id } : { action: 'start', lessonId: lesson.id, mode });
             }} />)}</ol>
           </section>
+          <div className="space-y-4">
+            <section className={panel} aria-labelledby="study-review">
+              <h2 id="study-review" className="text-lg font-bold">Revisão espaçada</h2>
+              {snapshot.reviews.length === 0 ? <p className={'mt-2 ' + muted}>Você está em dia com as revisões.</p> :
+                <ul className="mt-2 max-h-80 space-y-3 overflow-y-auto pr-1">
+                  {snapshot.reviews.map(item => <li key={item.lessonId} className="border-t border-slate-200 pt-3 dark:border-slate-700">
+                    <p className="font-semibold">{item.title}</p>
+                    <p className={muted}>{item.worldTitle} · {item.resumable ? 'Revisão em andamento' :
+                      `${item.due} ${item.due === 1 ? 'questão' : 'questões'}`}</p>
+                    <button type="button" className={'mt-2 ' + trailSecondary} disabled={busy}
+                      onClick={() => void command(item.resumable ? { action: 'state', lessonId: item.lessonId } :
+                        { action: 'start', lessonId: item.lessonId, mode: 'revisar' })}>
+                      {item.resumable ? 'Retomar revisão' : 'Revisar agora'}
+                    </button>
+                  </li>)}
+                </ul>}
+            </section>
           <section className={panel} aria-labelledby="study-missions">
             <h2 id="study-missions" className="text-lg font-bold">Missões</h2>
             <ul className="mt-3 space-y-4">{snapshot.missions.map(mission => <li key={mission.id} className="space-y-1">
@@ -227,6 +257,7 @@ export function LearningView({ avatar, pet = 'finny', onPractice, onProgress }: 
               <progress aria-label={mission.title} max={mission.target} value={mission.progress} className={progressTrack} />
             </li>)}</ul>
           </section>
+          </div>
         </div>
       </>}
     </>}

@@ -1,6 +1,7 @@
 import { getSupabaseClient } from '../lib/supabase';
 import type { LearningAction, LearningSnapshot } from '../learning/contracts';
 import type { PlayAction, PlayState } from '../learning/playContracts';
+import type { PetCommand, PetSnapshot } from '../learning/petContracts';
 
 export const learningActivityEvent = 'fingestao:financial-activity';
 
@@ -18,7 +19,12 @@ export function sendPlayAction(command: PlayAction, signal?: AbortSignal): Promi
   return sendGameRequest({ action: 'play', command }, signal);
 }
 
-async function sendGameRequest(action: LearningAction | { action: 'play'; command: PlayAction }, signal?: AbortSignal) {
+export function sendPetAction(command: PetCommand, signal?: AbortSignal): Promise<PetSnapshot> {
+  return sendGameRequest({ action: 'pet', command }, signal);
+}
+
+async function sendGameRequest(action: LearningAction | { action: 'play'; command: PlayAction } |
+  { action: 'pet'; command: PetCommand }, signal?: AbortSignal) {
   const session = await getSupabaseClient()?.auth.getSession();
   const token = session?.data.session?.access_token;
   if (!token) throw new Error('Entre na sua conta para estudar.');

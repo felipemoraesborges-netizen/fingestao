@@ -8,8 +8,8 @@ import { makeSnapshot, planStudy, studyCalendar } from '../server/learningEngine
 import { projectedSavings } from '../src/learning/contracts.ts';
 
 test('currículo, Biblioteca e projeções de aportes', () => {
-  assert.equal(worlds.length, 9);
-  assert.equal(worlds.reduce((sum, item) => sum + item.lessons.length, 0), 46);
+  assert.equal(worlds.length, 20);
+  assert.equal(worlds.reduce((sum, item) => sum + item.lessons.length + 1, 0), 200);
   assert.deepEqual(library.map(world => world.articles.length), worlds.map(world => world.lessons.length));
   assert.doesNotMatch(JSON.stringify(library), /"correct"|"options"|"tags"/);
   assert.equal(projectedSavings(100, 3, .01).at(-1), 303.01);
@@ -56,12 +56,14 @@ test('migrações, progressão, economia virtual, privacidade e saldo da Trilha'
       return makeSnapshot(await load(player, gradeDate), action.lessonId, gradeDate);
     };
     let state = makeSnapshot(await load(), firstLesson.id, now);
+    const originalQueueLength = state.active.length;
+    assert.equal(originalQueueLength, 5);
     const position = () => ({ lessonId: firstLesson.id, sessionId: state.active.sessionId, cursor: state.active.cursor });
     state = await command({ action: 'next', ...position() });
     const mistake = { action: 'answer', ...position(), answer: 'op-2' };
     state = await command(mistake);
     assert.equal(state.player.lives, 4);
-    assert.equal(state.active.length, firstLesson.steps.length + 1);
+    assert.equal(state.active.length, originalQueueLength + 1);
     assert.equal((await command(mistake)).player.lives, 4);
     while (!state.active.done) {
       if (!state.active.feedback) {

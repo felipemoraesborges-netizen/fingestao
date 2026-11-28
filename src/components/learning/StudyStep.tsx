@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, Check } from 'lucide-react';
-import { projectedSavings } from '../../learning/contracts';
+import { parseStudyNumber, projectedSavings } from '../../learning/contracts';
 import type { Answer, StepView } from '../../learning/contracts';
 import { trailButton, trailSecondary } from '../trail/TrailDialog';
 
@@ -34,7 +34,9 @@ export function StudyStep({ step, busy, onAnswer }: {
   const [order, setOrder] = useState(() => step.kind === 'order' ? step.options.map(item => item.id) : []);
   const [pairs, setPairs] = useState<Record<string, string>>({});
   const [amount, setAmount] = useState(step.kind === 'simulation' ? step.min : 0);
-  const answer = step.kind === 'order' ? order : step.kind === 'pairs' ? pairs : step.kind === 'simulation' ? amount : choice;
+  const [number, setNumber] = useState('');
+  const answer = step.kind === 'order' ? order : step.kind === 'pairs' ? pairs : step.kind === 'simulation' ? amount :
+    step.kind === 'calculation' ? parseStudyNumber(number) : choice;
   const ready = answer !== undefined && (step.kind !== 'pairs' || step.left.every(item => Boolean(pairs[item.id])));
 
   function move(index: number, target: number) {
@@ -73,8 +75,26 @@ export function StudyStep({ step, busy, onAnswer }: {
           <option value="">Escolha um par</option>
           {step.right.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
         </select>
+        {pairs[option.id] && <span className="text-sm font-normal text-slate-600 dark:text-slate-300 sm:col-start-2">
+          {step.right.find(item => item.id === pairs[option.id])?.text}
+        </span>}
       </label>)}
       {step.kind === 'simulation' && <Simulation step={step} amount={amount} onChange={setAmount} />}
+      {step.kind === 'calculation' && <div className="max-w-sm space-y-2">
+        <label htmlFor={step.id + '-answer'} className="block font-semibold">
+          {step.unit === 'brl' ? 'Resposta em reais (R$)' : step.unit === 'percent' ? 'Resposta em porcentagem (%)' : 'Resposta numérica'}
+        </label>
+        <div className="flex gap-2">
+          <input id={step.id + '-answer'} type="text" inputMode="decimal" autoComplete="off" maxLength={14}
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-slate-950"
+            value={number} onChange={event => setNumber(event.currentTarget.value)} aria-describedby={step.id + '-format'} />
+          <button type="button" className={trailSecondary} aria-label="Alternar sinal da resposta"
+            onClick={() => setNumber(value => value.startsWith('-') ? value.slice(1) : '-' + value)}>±</button>
+        </div>
+        <p id={step.id + '-format'} className="text-sm text-slate-600 dark:text-slate-300">
+          Use vírgula para as casas decimais. Exemplo: 12,50
+        </p>
+      </div>}
     </fieldset>
     <button type="submit" className={trailButton} disabled={busy || !ready}><Check size={17} aria-hidden="true" /> Verificar resposta</button>
   </form>;

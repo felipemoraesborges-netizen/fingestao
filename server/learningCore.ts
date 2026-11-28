@@ -3,6 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { LearningError, makeSnapshot, planStudy, studyCalendar } from './learningEngine.ts';
 import type { PracticeData, StudyData } from './learningEngine.ts';
+import { petCommand } from '../src/learning/petContracts.ts';
+import type { PetContext } from '../src/learning/petContracts.ts';
+import { petSnapshot, petStudyBonus, planPet } from './petEngine.ts';
 
 export const maxBody = 8192;
 const code = z.string().regex(/^[a-z0-9-]{1,96}$/);
@@ -32,6 +35,7 @@ const requestAction = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('acknowledge'), ids: z.array(z.uuid()).min(1).max(100), worldId: code.optional() }),
   z.strictObject({ action: z.literal('expense') }),
   z.strictObject({ action: z.literal('play'), command: playCommand }),
+  z.strictObject({ action: z.literal('pet'), command: petCommand }),
 ]);
 
 export type LearningRequest = {
@@ -92,6 +96,39 @@ export function learningCore(request: LearningRequest, env: LearningEnv) {
     const user = auth.user;
     if (!user) throw new LearningError('Sua sessão expirou. Entre novamente para estudar.', 401);
     const userId = user.id;
+    const now = new Date();
+
+    async function petState(requestId: string | null, summary = false) {
+      const { data, error } = await database.rpc('fin_pet_ler', { p_usuario: userId, p_pedido: requestId, p_resumo: summary });
+      if (error?.code === 'PGRST202' && summary) return null;
+      if (error?.code === 'PGRST202') throw new LearningError('A migração do Pet Life ainda precisa ser aplicada ao Supabase.', 503);
+      if (error) throw storageError(error);
+      return data as PetContext;
+    }
+
+    if (action.action === 'pet') {
+      const command = action.command;
+      const requestId = command.type === 'state' ? null : command.request;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const context = await petState(requestId);
+        if (!context?.active) throw new LearningError('Ative o Modo Jogo para usar o Pet Life.', 403);
+        if (command.type === 'state' || context.acknowledged) return json(200, petSnapshot(context, now.valueOf()));
+        const mutation = planPet(context, command, now);
+        const { data: saved, error } = await database.rpc('fin_pet_salvar', {
+          p_usuario: userId, p_anterior: context.revision, p_nova: randomUUID(), p_pedido: command.request,
+          p_acao: command.type, p_referencia: mutation.reference, p_custo: mutation.cost, p_credito: mutation.credit,
+          p_xp: mutation.xp, p_xp_jogador: mutation.playerXp, p_estado: mutation.state, p_detalhes: mutation.details,
+        });
+        if (error?.code === 'P0001') throw new LearningError(error.message, 409);
+        if (error) throw storageError(error);
+        if (saved) {
+          const updated = await petState(requestId);
+          if (!updated) throw new LearningError('O Pet Life está indisponível.', 503);
+          return json(200, petSnapshot(updated, now.valueOf()));
+        }
+      }
+      throw new LearningError('O Pet Life mudou em outra tela. Tente novamente.', 409);
+    }
 
     if (action.action === 'play') {
       const { type, ...fields } = action.command;
@@ -104,7 +141,6 @@ export function learningCore(request: LearningRequest, env: LearningEnv) {
       return json(200, data);
     }
 
-    const now = new Date();
     const { day, week } = studyCalendar(now);
     const withPractice = ['state', 'expense', 'acknowledge'].includes(action.action);
     async function load() {
@@ -132,9 +168,12 @@ export function learningCore(request: LearningRequest, env: LearningEnv) {
       for (let retry = 0; retry < 4; retry++) {
         const batch = planStudy(current, action, now);
         if (!batch) break;
-        const { data: saved, error } = await database.rpc('fin_aprendizado_salvar', {
-          p_usuario: userId, p_anterior: current.perfil.aprendizado_revisao, p_nova: randomUUID(), p_lote: batch,
-        });
+        const pet = batch.eventos.some(event => event.moedas_ganhas > 0 || event.tipo === 'etapa') ? await petState(null, true) : null;
+        const bonus = pet?.state?.chosen ? petStudyBonus(pet, batch, now.valueOf()) : null;
+        const common = { p_usuario: userId, p_anterior: current.perfil.aprendizado_revisao, p_nova: randomUUID(), p_lote: batch };
+        const { data: saved, error } = bonus ? await database.rpc('fin_pet_aprendizado_salvar', {
+          ...common, p_pet_anterior: pet?.revision, p_pet_nova: randomUUID(), p_pet_estado: bonus.state, p_rastro: bonus.trace,
+        }) : await database.rpc('fin_aprendizado_salvar', common);
         if (error) throw storageError(error);
         current = await load();
         if (saved) break;

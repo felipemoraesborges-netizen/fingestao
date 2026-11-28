@@ -19,7 +19,7 @@ await db.query(`INSERT INTO public.progresso_usuario(user_id,modo_escolhido_em,b
 
 const fixture = await startBrowserFixture(db);
 Object.assign(process.env, { SUPABASE_URL: fixture.endpoint, SUPABASE_SECRET_KEY: fixture.serverKey, VITE_SUPABASE_URL: fixture.endpoint,
-  VITE_SUPABASE_ANON_KEY: 'chave-publica-do-teste' });
+  VITE_SUPABASE_ANON_KEY: 'chave-publica-do-teste', FINGESTAO_SUPABASE_EDGE: '0' });
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0 },
   plugins: [{
